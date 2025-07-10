@@ -6,6 +6,24 @@ All notable changes to SeisComP are documented here.
 
 ```SC_API_VERSION 17.0.0```
 
+With this version we add support for Qt 6 of all GUI applications. Binary distributions
+will build against the Qt version which is available by default in the respective
+Linux distribution, either Qt 5 or Qt 6.
+
+The database schema changes from version 0.13.2 to 0.14. This basically incorporates
+the addition of a new object `Catalog` as part of the EventParameters datamodel and
+changes indexes from object `QCLog`. Both objects are not yet used in SeisComP and
+they are added as basis for new features. The database schema applies changes in its
+datatypes: BLOBS will be converted to LONGTEXT (MySQL) or TEXT (PostgreSQL, SQLite3).
+The database migration to schema version 0.14 can be a long lasting operation so
+please schedule a downtime of your system accordingly.
+
+Furthermore the foreign key constraints from a concrete type table like Origin to
+the Object table is removed. This constraint was never required by SeisComP itself
+as it takes care of correct removal of all derived table rows but it introduces a
+performance penalty when deleting objects. Dropping the constraint might affect
+custom database script which rely on it. Please be aware of that change.
+
 -   seiscomp
     -   Fix module count with `seiscomp status`
 -   documentation
@@ -26,6 +44,17 @@ All notable changes to SeisComP are documented here.
     -   Add locrouter plugin, see
         https://github.com/SeisComP/common/blob/master/plugins/locator/router/descriptions/global_locrouter.rst.
     -   Speed up trace rendering for large number of records.
+    -   Add support for reading GeoJSON and BNA in fep directory
+    -   Add support for reading fep file in spatial/vector
+    -   Add GeoJSON write support
+    -   Log each SQLite3 statement to debug if "debug" option is passed to URL.
+    -   Support SI units in amplitude and magnitude configuration for `minDist`, `maxDist`,
+        `minDepth` and `maxDepth`.
+        ```
+        amplitudes.MLv.maxDist = 8deg
+        amplitudes.MLv.maxDepth = 80km
+        ```
+    -   Add Catalog support to datamodel.
 -   magnitudes
     -   MLc:
         -   Add correction terms `c6` und `H` for considering vertical distance.
@@ -37,9 +66,18 @@ All notable changes to SeisComP are documented here.
     -   Add FocalMechanismReference to event for the preferred focal mechanism to
         force association.
 -   GUI
+    -   Add Qt6 support
     -   EventLists support passing the IDs of events in selected rows to an
         external script which can be configured with `eventlist.scripts.export`.
+    -   Add CSV table header information when exporting from the event list.
+    -   Hypocentral instead of epicentral distances may be shown if configured
+        with `scheme.distanceHypocentral`.
     -   Allow map zooming with shift + left mouse + dragging.
+    -   Fix segmentation fault if the magnitude table should be sorted and
+        station magnitudes could not be found in the database or memory.
+    -   Save map measurements as GeoJSON
+    -   Add support for built-in FontAwesome icons as map symbols.
+    -   Print map symbols in map legends.
 -   scolv
     -   Focal mechanisms show the station distribution on the map if station
         display is enabled (F9).
@@ -52,6 +90,21 @@ All notable changes to SeisComP are documented here.
     -   Set OriginLocatorView depth type to "depth type set by locator" when
         presetFromOrigin is true and the depth type is unset, resetting the state of
         the origin set before.
+    -   Add tooltip with attribute content to method and earthModel label to
+        allow inspecting long strings which do not fit into the label itself.
+    -   Add more flexible "Add station" dialog in picker which allows to filter
+        identifiers, network and station types and sensor units.
+    -   Add more option to control initial picker behaviour.
+        ```
+        picker.rotation = ZRT
+        picker.unit = Velocity
+        picker.limitFilterToZoomTrace = true
+        olv.loadAdditionalStations = true
+        ```
+    -   Increase precision to milliseconds for the following picker configuration values:
+        - `picker.preOffset`
+        - `picker.postOffset`
+        - `picker.minimumTimeWindow`
 -   fdsnxml2inv
     -   Set default start date to 1902-01-01 rather than 1980-01-01 if a start
         date is not specified for the StationXML node.
@@ -64,6 +117,13 @@ All notable changes to SeisComP are documented here.
 -   scautopick
     -   Add command-line option `--formatted` for generating formatted XML along
         with `--ep`.
+-   scdb
+    -   Add option `-x` to wipe out all child objects of a public object from
+        database. This option might make the most sense on `Inventory`,
+        `EventParameters` or `Config`.
+        ```
+        $ scdb -d localhost -x Inventory
+        ```
 -   scevent
     -   Add command-line option `--formatted` for generating formatted XML along
         with `--ep`.
@@ -72,9 +132,27 @@ All notable changes to SeisComP are documented here.
 -   scmag
     -   Add command-line option `--formatted` for generating formatted XML along
         with `--ep`.
+    -   Fix segmentation fault when processing arrivals without distance.
 -   screpick
     -   Add command-line option `--formatted` for generating formatted XML along
         with `--ep`.
+-   scdumpobject
+    -   Tool removed entirely. The functionality has been added to scxmldump.
+-   scxmldump
+    -   Add `--public-id` and `--with-childs` to export an object by its publicID
+        from the database. This will even work with database extensions by
+        loading the corresponding plugins such as `dmsm`.
+-   scwfparam
+    -   Add support for custom list of periods.
+-   LocSAT
+    -   Rewrite old old code to support reentrant processing and dynamic station
+        count.
+    -   Improve performance.
+    -   Add PKiKP and PKIKP phases.
+    -   Update PKKP table.
+    -   Support custom phase list via [model].ph file.
+-   NLL
+    -   Allow the use of SAVE_NLLOC_EXPECTATION.
 -   iLoc
     -   When reading a local velocity model file, If CONRAD is not specified,
         the index of the Conrad discontinuity was not set properly, therefore iLoc
@@ -89,6 +167,145 @@ All notable changes to SeisComP are documented here.
     -   Replace Sphinx m2r2 with sphinx_mdinclude
 -   diskmon
     -   Fix stopped modules counter for diskmon.
+
+## 6.7.9
+
+-   trunk
+    -   Fix crash if a transfer function is created from a poles and zeros
+        response with either empty poles or empty zeros caused by a certain
+        compiler version and configuration.
+
+## 6.7.8
+
+-   trunk
+    -   Fix QuakeML NodalPlanes export: add `preferredPlane` attribute.
+    -   Fix crash when serializing empty array as binary streams. This
+        crash occurs only on some target builds caused by a certain
+        compiler version and configuration.
+
+## 6.7.7
+
+-   LocSAT
+    -   Update PKKP table
+    -   Add PKiKP and PKIKP table
+    -   Add following phases to list of supported phases for which
+        travel time tables exist (iasp91) or which are assigned by
+        scautoloc: PKiKP, PKIKP, PKKP, pPKPab, pPKPbc, pPKPdf,
+                   ScP, SKKP, SKP, SKSac, SKSdf, sPKPab, sPKPbc,
+                   sPKPdf, sS
+-   GUI
+    -   Fix segmentation fault if the magnitude table should be sorted and
+        station magnitudes could not be found in the database or memory.
+
+## 6.7.6
+
+-   trunk
+    -   Fix URL parsing to allow empty hosts. This is
+        in particular important to allows database
+        URIs such as `sqlite3:///path/to/db`.
+
+## 6.7.5
+
+-   scmag
+    -   Fix crash if arrival distance is not set
+
+## 6.7.4
+
+-   fdsnws
+    -   Fix token authentication
+
+## 6.7.3
+
+This is a security update. If you are running scmaster exposed to
+the public internet then upgrade! Previous versions allowed to
+access files outside the configured media directory if a path was
+requested like `http://localhost:18180/../../../../path/to/other/file`.
+
+-   trunk
+    -   Resolve database multithreading access issue which did
+        not affect current applications.
+    -   Fix security issue with scmaster: scmaster HTTP interface
+        returned files outside its media directory if requested.
+
+## 6.7.2
+
+-   packaging
+    -   Add LICENSE and LICENSE.html to the package (again)
+
+## 6.7.1
+
+This version converts the database schema to version 0.13.2.
+The datamodel has not changed only the representations of
+datamodel attributes in the database. Specifically we convert
+Comment.text and JournalEntry.parameters from blob to text fields
+which represents what is actually stored there.
+Furthermore PostgreSQL does not accept certain input characters
+when dealing with blobs which where actually "misused" as large strings.
+There are other places where this statement holds as well but they
+will be tackled in future updates.
+
+-   trunk
+    -   Add missing migration scripts to database schema 0.13.2
+
+## 6.7.0
+
+-   trunk
+    -   ITAPER(): Support time spans with double precision, update filter
+        documentation.
+    -   Add locrouter plugin, see
+        https://github.com/SeisComP/common/blob/master/plugins/locator/router/descriptions/global_locrouter.rst.
+    -   Add option `amplitudes.[type].considerUnusedArrivals` which if enabled
+        considers stations with unused (disabled) arrivals for amplitude and
+        implicitly magnitude computations. Affects scamp, scmag and scolv.
+    -   Add router locator.
+        -   The RouterLocator is a meta locator which selects an actual
+            locator based on region profiles configured in GeoJSON or BNA
+            files.
+        -   The locator supports both, the initial location based on a pick
+            set and the relocation based on an existing origin. In case no
+            origin is available an initial solution is calculated by a
+            configurable locator followed by a relocation configured through
+            region profiles.
+-   ql2sc
+    -   Add FocalMechanismReference to event for the preferred focal mechanism to
+        force association.
+-   scolv
+    -   Set picker distance spinbox precision to 1 decimal.
+    -   Fix bug in picker when hidden unassociated picks become visible again after
+        transferring a solution to the locator window.
+    -   If `olv.locator.presetFromOrigin = true` then the locator will be selected
+        according to the methodID and earthModelID. If that is not found then
+        the default locator will be set again rather than keeping the last selection.
+    -   Set OriginLocatorView depth type to "depth type set by locator" when
+        presetFromOrigin is true and the depth type is unset, resetting the state of
+        the origin set before.
+-   fdsnxml2inv
+    -   Set default start date to 1902-01-01 rather than 1980-01-01 if a start
+        date is not specified for the StationXML node.
+-   iLoc
+    -   When reading a local velocity model file, If CONRAD is not specified,
+        the index of the Conrad discontinuity was not set properly, therefore iLoc
+        assumed the very first depth as the Conrad thus preventing the calculation
+        of Pg/Sg phases. The calculation of travel times from a local velocity model
+        was restricted to up to 6 degree distance.
+        The Conrad discontinuity is no longer set to the surface when CONRAD is not
+        specified in the local velocity model. Travel-time calculations from local
+        velocity models now extended to 10 degrees.
+    -   Add `iLoc.usePickUncertainties` and `iLoc.defaultTimeError` to description.
+-   ew2sc
+    -   Set `Arrival.timeUsed` attribute.
+-   doc
+    -   Replace Sphinx m2r2 with sphinx_mdinclude
+-   diskmon
+    -   Fix stopped modules counter for diskmon.
+-   scmaster
+    -   Fix MYSQL utf8mb4 collation: the database setup allows to define
+        the database character set.
+        The option 'utf8mb4' did not define a collation. The default
+        collation for utf8mb4 is typically 'utf8mb4_general_ci' which
+        is case insensitive. This results in possible public id
+        collisions. This change explicitly set the collation to
+        'utf8mb4_bin'.
 
 ## 6.6.3
 
